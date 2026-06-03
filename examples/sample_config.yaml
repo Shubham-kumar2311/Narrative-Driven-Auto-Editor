@@ -1,0 +1,56 @@
+# ============================================
+# Sample Configuration for Auto-Editor
+# ============================================
+# This file shows all configurable options.
+# Override any setting via environment variables
+# or a .env file.
+
+# Input/Output
+input_dir: "./footage/"
+output_dir: "./output/"
+output_format: "mp4"
+output_resolution: "1920x1080"
+
+# Target Film
+narrative_arc: "journey_of_love"
+target_duration: 180  # seconds (3 minutes)
+duration_tolerance: 10  # seconds
+
+# Whisper (transcription)
+whisper_model_size: "base"  # tiny, base, small, medium, large
+
+# Scene Detection
+scene_detection_threshold: 27.0  # lower = more sensitive
+min_scene_duration: 1.0  # seconds
+
+# Visual Analysis
+face_detection_confidence: 0.5
+blur_threshold: 100.0
+
+# Audio Analysis
+speech_energy_threshold: 0.02
+vow_keywords:
+  - "i do"
+  - "take you"
+  - "forever"
+  - "love"
+  - "promise"
+  - "husband"
+  - "wife"
+
+# Scoring Weights (must sum to ~1.0)
+weight_visual: 0.25
+weight_audio: 0.20
+weight_emotional: 0.30
+weight_narrative: 0.25
+
+# Processing
+proxy_resolution: "640x360"
+keyframe_interval: 2.0  # seconds
+
+# Transitions
+default_transition_duration: 1.0
+crossfade_duration: 0.5
+
+# Logging
+log_level: "INFO"  # DEBUG, INFO, WARNING, ERROR
