@@ -1,0 +1,44 @@
+# ============================================
+# Narrative-Driven Auto-Editor Dependencies
+# All free / open-source — no paid APIs required
+# ============================================
+
+# Core
+python-dotenv>=1.0.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+pyyaml>=6.0.1
+
+# Video Processing
+opencv-python>=4.9.0
+ffmpeg-python>=0.2.0
+scenedetect[opencv]>=0.6.2
+
+# Audio Analysis (local — no API key needed)
+openai-whisper>=20231117
+librosa>=0.10.1
+soundfile>=0.12.1
+
+# Visual Analysis (local — no API key needed)
+mediapipe>=0.10.9
+deepface>=0.0.89
+tf-keras>=2.16.0
+
+# AI / LLM (Google Gemini — free tier)
+google-generativeai>=0.8.0
+
+# CLIP for visual classification (local — no API key)
+# Using open_clip for broader model support
+open-clip-torch>=2.24.0
+Pillow>=10.2.0
+
+# Utilities
+numpy>=1.26.0
+rich>=13.7.0
+tqdm>=4.66.0
+click>=8.1.7
+
+# Testing
+pytest>=8.0.0
+pytest-cov>=4.1.0
+pytest-mock>=3.12.0
