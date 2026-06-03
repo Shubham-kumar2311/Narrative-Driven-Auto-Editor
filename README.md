@@ -9,8 +9,8 @@ An AI-powered agent that transforms raw wedding footage into a cinematic highlig
 | Feature | Description |
 |---|---|
 | 🎥 **Intelligent Scene Detection** | Automatically detects cuts, transitions, and scene boundaries in raw footage |
-| 🎤 **Speech & Vow Recognition** | Transcribes audio using Whisper to identify vows, speeches, and key dialogue |
-| 😊 **Emotion Analysis** | Detects faces and recognizes emotions (joy, tears, surprise) for moment scoring |
+| 🎤 **Speech & Vow Recognition** | Transcribes audio using Groq Cloud API (Whisper) to identify vows, speeches, and key dialogue |
+| 😊 **Emotion Analysis** | Detects faces and recognizes emotions (joy, tears, surprise) via Gemini Vision for moment scoring |
 | 📸 **Camera Angle Selection** | Evaluates shot quality and picks the best angle for each moment |
 | 📖 **Narrative Arc Engine** | Maps moments to story phases (Anticipation → Ceremony → Celebration → Finale) |
 | 🎞️ **Automated Assembly** | Cuts, transitions, and renders a polished 3-minute highlight film |
@@ -31,9 +31,9 @@ Raw Footage (1 hr) ──► Ingestion ──► Analysis Pipeline ──► Nar
 
 1. **Ingestion** — Load raw footage, extract audio, generate proxy frames
 2. **Scene Detection** — Identify shot boundaries using PySceneDetect
-3. **Audio Analysis** — Transcribe speech (Whisper), detect music, analyze energy
-4. **Visual Analysis** — Face detection, emotion recognition, composition scoring
-5. **Scene Classification** — AI-powered labeling (vows, first dance, reactions, etc.)
+3. **Audio Analysis** — Transcribe speech (Groq Whisper API), detect music, analyze energy
+4. **Visual Analysis** — Face detection, emotion recognition (Gemini Vision API), composition scoring
+5. **Scene Classification** — AI-powered labeling (Gemini API)
 6. **Narrative Engine** — Map moments to "The Journey of Love" arc, rank by importance
 7. **Assembly** — Select best clips, apply transitions, render final film
 
@@ -43,11 +43,11 @@ Raw Footage (1 hr) ──► Ingestion ──► Analysis Pipeline ──► Nar
 |---|---|---|
 | Video Processing | FFmpeg + OpenCV | Free |
 | Scene Detection | PySceneDetect | Free |
-| Speech-to-Text | OpenAI Whisper (local) | Free |
-| Visual Classification | OpenCLIP (local) | Free |
-| Face Detection | MediaPipe | Free |
-| Emotion Recognition | DeepFace | Free |
-| LLM Reasoning | Google Gemini (free tier) | Free |
+| Speech-to-Text | Groq Cloud API (Whisper) | Free tier |
+| Visual Classification | Google Gemini Vision API | Free tier |
+| Face Detection | Google Gemini Vision API | Free tier |
+| Emotion Recognition | Google Gemini Vision API | Free tier |
+| LLM Reasoning | Google Gemini API | Free tier |
 | Data Validation | Pydantic | Free |
 
 ## 📦 Installation
@@ -56,7 +56,6 @@ Raw Footage (1 hr) ──► Ingestion ──► Analysis Pipeline ──► Nar
 
 - Python 3.10+
 - FFmpeg installed and in PATH
-- ~4GB disk space for AI models
 
 ### Setup
 
@@ -75,7 +74,7 @@ pip install -r requirements.txt
 
 # Configure environment
 cp .env.example .env
-# Edit .env with your Gemini API key (free: https://aistudio.google.com/apikey)
+# Edit .env with your Gemini and Groq API keys (both have generous free tiers)
 ```
 
 ## 🚀 Usage
