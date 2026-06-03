@@ -1,0 +1,269 @@
+# ============================================
+# Narrative Arc Definitions
+# ============================================
+# Each arc defines the emotional journey of the
+# highlight film with phases, durations, and
+# preferred scene types.
+
+arcs:
+  # ── The Journey of Love ──────────────────────
+  journey_of_love:
+    name: "The Journey of Love"
+    description: >
+      A classic wedding narrative that follows the couple
+      from anticipation through ceremony to celebration.
+      Builds emotional intensity through the vows, then
+      releases into joyful celebration.
+    total_duration: 180  # 3 minutes
+    phases:
+      - phase: anticipation
+        name: "Anticipation"
+        target_duration: 30
+        min_duration: 20
+        max_duration: 40
+        preferred_scene_types:
+          - preparation
+          - candid
+        emotion_target: "excitement"
+        transition_in: fade_from_black
+        transition_out: crossfade
+
+      - phase: arrival
+        name: "The Arrival"
+        target_duration: 20
+        min_duration: 10
+        max_duration: 30
+        preferred_scene_types:
+          - processional
+          - candid
+          - emotional_reaction
+        emotion_target: "awe"
+        transition_in: crossfade
+        transition_out: crossfade
+
+      - phase: sacred_moments
+        name: "Sacred Moments"
+        target_duration: 50
+        min_duration: 35
+        max_duration: 60
+        preferred_scene_types:
+          - ceremony
+          - vows
+          - ring_exchange
+          - emotional_reaction
+        emotion_target: "deep_emotion"
+        transition_in: crossfade
+        transition_out: dissolve
+
+      - phase: the_promise
+        name: "The Promise"
+        target_duration: 20
+        min_duration: 10
+        max_duration: 30
+        preferred_scene_types:
+          - first_kiss
+          - recessional
+          - emotional_reaction
+        emotion_target: "joy"
+        transition_in: dissolve
+        transition_out: crossfade
+
+      - phase: celebration
+        name: "Celebration"
+        target_duration: 40
+        min_duration: 25
+        max_duration: 50
+        preferred_scene_types:
+          - first_dance
+          - speeches
+          - cake_cutting
+          - bouquet_toss
+          - reception
+        emotion_target: "happiness"
+        transition_in: crossfade
+        transition_out: crossfade
+
+      - phase: finale
+        name: "Finale"
+        target_duration: 20
+        min_duration: 10
+        max_duration: 25
+        preferred_scene_types:
+          - candid
+          - emotional_reaction
+          - first_dance
+        emotion_target: "warmth"
+        transition_in: crossfade
+        transition_out: fade_to_black
+
+  # ── Eternal Bond ─────────────────────────────
+  eternal_bond:
+    name: "Eternal Bond"
+    description: >
+      An intimate narrative arc focusing on close-up
+      emotions, quiet moments, and the deep personal
+      connection between the couple. Less emphasis on
+      the party, more on the tender moments.
+    total_duration: 180
+    phases:
+      - phase: anticipation
+        name: "Before the Moment"
+        target_duration: 35
+        min_duration: 25
+        max_duration: 45
+        preferred_scene_types:
+          - preparation
+          - candid
+          - emotional_reaction
+        emotion_target: "tenderness"
+        transition_in: fade_from_black
+        transition_out: dissolve
+
+      - phase: arrival
+        name: "Coming Together"
+        target_duration: 25
+        min_duration: 15
+        max_duration: 35
+        preferred_scene_types:
+          - processional
+          - emotional_reaction
+        emotion_target: "anticipation"
+        transition_in: dissolve
+        transition_out: dissolve
+
+      - phase: sacred_moments
+        name: "The Words That Bind"
+        target_duration: 55
+        min_duration: 40
+        max_duration: 65
+        preferred_scene_types:
+          - vows
+          - ring_exchange
+          - ceremony
+          - emotional_reaction
+        emotion_target: "profound_love"
+        transition_in: dissolve
+        transition_out: dissolve
+
+      - phase: the_promise
+        name: "Sealed with a Kiss"
+        target_duration: 20
+        min_duration: 10
+        max_duration: 25
+        preferred_scene_types:
+          - first_kiss
+          - emotional_reaction
+        emotion_target: "elation"
+        transition_in: dissolve
+        transition_out: crossfade
+
+      - phase: celebration
+        name: "Together in Joy"
+        target_duration: 30
+        min_duration: 20
+        max_duration: 40
+        preferred_scene_types:
+          - first_dance
+          - candid
+          - reception
+        emotion_target: "bliss"
+        transition_in: crossfade
+        transition_out: dissolve
+
+      - phase: finale
+        name: "Forever Begins"
+        target_duration: 15
+        min_duration: 10
+        max_duration: 20
+        preferred_scene_types:
+          - candid
+          - emotional_reaction
+        emotion_target: "serenity"
+        transition_in: dissolve
+        transition_out: fade_to_black
+
+  # ── Celebration of Joy ───────────────────────
+  celebration_of_joy:
+    name: "Celebration of Joy"
+    description: >
+      An upbeat, high-energy narrative arc that emphasizes
+      the party, dancing, and fun moments. Quick cuts,
+      dynamic energy, and pure joy throughout.
+    total_duration: 180
+    phases:
+      - phase: anticipation
+        name: "Getting Ready to Party"
+        target_duration: 25
+        min_duration: 15
+        max_duration: 35
+        preferred_scene_types:
+          - preparation
+          - candid
+        emotion_target: "excitement"
+        transition_in: fade_from_black
+        transition_out: cut
+
+      - phase: arrival
+        name: "The Grand Entrance"
+        target_duration: 15
+        min_duration: 10
+        max_duration: 20
+        preferred_scene_types:
+          - processional
+          - emotional_reaction
+        emotion_target: "excitement"
+        transition_in: cut
+        transition_out: cut
+
+      - phase: sacred_moments
+        name: "Quick & Sweet"
+        target_duration: 35
+        min_duration: 25
+        max_duration: 45
+        preferred_scene_types:
+          - vows
+          - first_kiss
+          - ceremony
+        emotion_target: "love"
+        transition_in: crossfade
+        transition_out: cut
+
+      - phase: the_promise
+        name: "Let's Go!"
+        target_duration: 15
+        min_duration: 10
+        max_duration: 20
+        preferred_scene_types:
+          - first_kiss
+          - recessional
+        emotion_target: "exhilaration"
+        transition_in: cut
+        transition_out: cut
+
+      - phase: celebration
+        name: "Party Time"
+        target_duration: 65
+        min_duration: 50
+        max_duration: 75
+        preferred_scene_types:
+          - first_dance
+          - bouquet_toss
+          - cake_cutting
+          - reception
+          - speeches
+        emotion_target: "pure_joy"
+        transition_in: cut
+        transition_out: cut
+
+      - phase: finale
+        name: "One Last Dance"
+        target_duration: 25
+        min_duration: 15
+        max_duration: 30
+        preferred_scene_types:
+          - first_dance
+          - candid
+          - reception
+        emotion_target: "euphoria"
+        transition_in: crossfade
+        transition_out: fade_to_black
