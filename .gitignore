@@ -68,3 +68,9 @@ desktop.ini
 
 # Jupyter
 .ipynb_checkpoints/
+
+ffmpeg.exe
+ffprobe.exe
+
+
+!highlight_journey_of_love.mp4
