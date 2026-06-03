@@ -16,16 +16,14 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     """Application-wide configuration."""
 
-    # ── API Keys ───────────────────────────────────────────────────────────
+    # ── API Keys (all free tier) ──────────────────────────────────────────
     gemini_api_key: str = Field(
         default="",
-        description="Google Gemini API key (free tier)",
+        description="Google Gemini API key (free tier — vision, classification)",
     )
-
-    # ── Whisper (local transcription) ──────────────────────────────────────
-    whisper_model_size: str = Field(
-        default="base",
-        description="Whisper model size: tiny, base, small, medium, large",
+    groq_api_key: str = Field(
+        default="",
+        description="Groq API key (free tier — Whisper transcription)",
     )
 
     # ── FFmpeg ─────────────────────────────────────────────────────────────
@@ -79,10 +77,6 @@ class Settings(BaseSettings):
     )
 
     # ── Visual Analysis ────────────────────────────────────────────────────
-    face_detection_confidence: float = Field(
-        default=0.5,
-        description="Minimum confidence for face detection (0-1)",
-    )
     blur_threshold: float = Field(
         default=100.0,
         description="Laplacian variance threshold below which a frame is 'blurry'",

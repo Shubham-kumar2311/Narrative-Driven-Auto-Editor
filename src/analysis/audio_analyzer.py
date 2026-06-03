@@ -1,17 +1,19 @@
 """
 Audio analysis module.
 
-Uses local OpenAI Whisper for speech transcription and librosa
-for audio feature extraction. Detects speech segments, identifies
-wedding vow keywords, and analyzes audio energy for emotional peaks.
+Uses the Groq API (free tier) to run Whisper transcription
+on extracted audio. Detects speech segments, identifies wedding
+vow keywords, and analyzes audio energy for emotional peaks.
 
-All processing runs locally — no API calls required.
+No local models — all AI runs through free cloud APIs.
 """
 
+import os
+import math
+import struct
+import wave
 from pathlib import Path
 from typing import Optional
-
-import numpy as np
 
 from config.settings import get_settings
 from src.core.exceptions import AudioAnalysisError
@@ -20,42 +22,52 @@ from src.core.schemas import AudioAnalysis, AudioSegment, Scene
 
 logger = get_logger("audio_analyzer")
 
+# Max file size for Groq Whisper API (25 MB)
+MAX_AUDIO_SIZE_MB = 25
+
 
 class AudioAnalyzer:
     """
     Analyzes audio tracks from wedding footage.
 
+    Uses the Groq API (free tier) for Whisper transcription.
+    Audio energy is computed locally using raw WAV math (no ML).
+
     Capabilities:
-    - Transcribe speech using local Whisper model
-    - Detect speech vs music vs silence segments
+    - Transcribe speech using Groq Whisper API (cloud)
     - Find vow keywords ("I do", "take you", etc.)
-    - Measure audio energy for emotional intensity
-    - Detect musical beats for transition timing
+    - Measure audio energy for emotional intensity (basic math)
     """
 
     def __init__(self):
         self.settings = get_settings()
-        self._whisper_model = None
+        self._groq_client = None
 
     @property
-    def whisper_model(self):
-        """Lazy-load the Whisper model on first use."""
-        if self._whisper_model is None:
+    def groq_client(self):
+        """Lazy-load the Groq API client."""
+        if self._groq_client is None:
+            api_key = self.settings.groq_api_key
+            if not api_key:
+                logger.warning(
+                    "GROQ_API_KEY not set — transcription will be unavailable. "
+                    "Get a free key at https://console.groq.com/keys"
+                )
+                return None
+
             try:
-                import whisper
+                from groq import Groq
 
-                model_name = self.settings.whisper_model_size
-                logger.info(f"Loading Whisper model: {model_name} (this may take a moment)...")
-                self._whisper_model = whisper.load_model(model_name)
-                logger.info(f"  ✓ Whisper model '{model_name}' loaded")
+                self._groq_client = Groq(api_key=api_key)
+                logger.info("  ✓ Groq API client initialized")
             except ImportError:
-                logger.warning("Whisper not installed — transcription will be unavailable")
-                self._whisper_model = None
+                logger.warning("groq package not installed — run: pip install groq")
+                return None
             except Exception as e:
-                logger.warning(f"Failed to load Whisper: {e}")
-                self._whisper_model = None
+                logger.warning(f"Failed to initialize Groq client: {e}")
+                return None
 
-        return self._whisper_model
+        return self._groq_client
 
     def analyze_audio(
         self,
@@ -78,20 +90,17 @@ class AudioAnalyzer:
 
         logger.info(f"Analyzing audio: {path.name} ({len(scenes)} scenes)")
 
-        # Load audio with librosa
-        audio_data, sr = self._load_audio(path)
-        if audio_data is None:
-            logger.warning("Failed to load audio — returning empty analyses")
-            return [self._empty_analysis(s.scene_id) for s in scenes]
+        # Read raw audio data for energy calculations
+        audio_samples, sample_rate = self._read_wav_samples(path)
 
-        # Transcribe the full audio
-        full_transcript = self._transcribe_full(path)
+        # Transcribe the full audio via Groq Whisper API
+        full_transcript = self._transcribe_with_groq(path)
 
         # Analyze each scene
         results = []
         for i, scene in enumerate(scenes):
             analysis = self._analyze_scene_audio(
-                audio_data, sr, scene, full_transcript,
+                audio_samples, sample_rate, scene, full_transcript,
             )
             results.append(analysis)
 
@@ -101,55 +110,208 @@ class AudioAnalyzer:
         logger.info(f"  ✓ Audio analysis complete for {len(results)} scenes")
         return results
 
-    def _load_audio(self, audio_path: Path) -> tuple:
-        """Load audio file using librosa."""
+    def _read_wav_samples(self, audio_path: Path) -> tuple[list[float], int]:
+        """
+        Read WAV file samples using the stdlib wave module.
+        No external dependencies — just raw PCM parsing.
+
+        Returns:
+            Tuple of (normalized_samples, sample_rate).
+        """
         try:
-            import librosa
+            with wave.open(str(audio_path), "rb") as wf:
+                n_channels = wf.getnchannels()
+                sample_width = wf.getsampwidth()
+                sample_rate = wf.getframerate()
+                n_frames = wf.getnframes()
 
-            audio_data, sr = librosa.load(str(audio_path), sr=16000, mono=True)
-            logger.info(f"  Audio loaded: {len(audio_data) / sr:.1f}s at {sr}Hz")
-            return audio_data, sr
-        except ImportError:
-            logger.warning("librosa not installed — falling back to basic analysis")
-            return None, 16000
-        except Exception as e:
-            logger.warning(f"Failed to load audio with librosa: {e}")
-            return None, 16000
+                raw_data = wf.readframes(n_frames)
 
-    def _transcribe_full(self, audio_path: Path) -> dict:
-        """Transcribe the full audio track using Whisper."""
-        if self.whisper_model is None:
-            return {"segments": [], "text": ""}
+            # Parse PCM samples
+            if sample_width == 2:  # 16-bit audio
+                fmt = f"<{n_frames * n_channels}h"
+                samples = struct.unpack(fmt, raw_data)
+            elif sample_width == 1:  # 8-bit audio
+                samples = [s - 128 for s in raw_data]
+            else:
+                logger.warning(f"Unsupported sample width: {sample_width}")
+                return [], sample_rate
 
-        logger.info("  Transcribing audio with Whisper (this takes a while)...")
+            # If stereo, take first channel only
+            if n_channels > 1:
+                samples = samples[::n_channels]
 
-        try:
-            result = self.whisper_model.transcribe(
-                str(audio_path),
-                language=None,  # auto-detect
-                verbose=False,
-            )
-            num_segments = len(result.get("segments", []))
+            # Normalize to -1.0 to 1.0
+            max_val = 2 ** (sample_width * 8 - 1)
+            normalized = [s / max_val for s in samples]
+
             logger.info(
-                f"  ✓ Transcription complete: {num_segments} segments, "
-                f"{len(result.get('text', ''))} characters"
+                f"  Audio loaded: {len(normalized) / sample_rate:.1f}s at {sample_rate}Hz"
             )
-            return result
+            return normalized, sample_rate
+
         except Exception as e:
-            logger.warning(f"Transcription failed: {e}")
+            logger.warning(f"Failed to read WAV file: {e}")
+            return [], 16000
+
+    def _transcribe_with_groq(self, audio_path: Path) -> dict:
+        """
+        Transcribe audio using Groq's free Whisper API.
+
+        Groq provides Whisper-large-v3 for free with generous rate limits.
+        """
+        client = self.groq_client
+        if client is None:
             return {"segments": [], "text": ""}
+
+        # Check file size — Groq has a 25MB limit
+        file_size_mb = audio_path.stat().st_size / (1024 * 1024)
+        if file_size_mb > MAX_AUDIO_SIZE_MB:
+            logger.info(
+                f"  Audio file too large ({file_size_mb:.1f}MB > {MAX_AUDIO_SIZE_MB}MB). "
+                "Splitting into chunks..."
+            )
+            return self._transcribe_chunked(audio_path)
+
+        logger.info("  Transcribing audio via Groq Whisper API...")
+
+        try:
+            with open(audio_path, "rb") as audio_file:
+                transcription = client.audio.transcriptions.create(
+                    file=(audio_path.name, audio_file.read()),
+                    model="whisper-large-v3",
+                    response_format="verbose_json",
+                    language="en",
+                )
+
+            # Parse the response
+            segments = []
+            if hasattr(transcription, "segments") and transcription.segments:
+                for seg in transcription.segments:
+                    segments.append({
+                        "start": seg.get("start", seg.start) if isinstance(seg, dict) else seg.start,
+                        "end": seg.get("end", seg.end) if isinstance(seg, dict) else seg.end,
+                        "text": seg.get("text", seg.text) if isinstance(seg, dict) else seg.text,
+                    })
+
+            full_text = transcription.text if hasattr(transcription, "text") else ""
+
+            logger.info(
+                f"  ✓ Transcription complete: {len(segments)} segments, "
+                f"{len(full_text)} characters"
+            )
+
+            return {"segments": segments, "text": full_text}
+
+        except Exception as e:
+            logger.warning(f"Groq transcription failed: {e}")
+            return {"segments": [], "text": ""}
+
+    def _transcribe_chunked(self, audio_path: Path) -> dict:
+        """
+        Split large audio files into chunks and transcribe each.
+        Groq Whisper API has a 25MB file size limit.
+        """
+        import subprocess
+
+        chunk_dir = audio_path.parent / "audio_chunks"
+        chunk_dir.mkdir(exist_ok=True)
+
+        # Split into 5-minute chunks using FFmpeg
+        chunk_duration = 300  # 5 minutes
+        ffmpeg = self.settings.ffmpeg_path
+
+        # Get total duration
+        try:
+            probe_cmd = [
+                self.settings.ffprobe_path, "-v", "quiet",
+                "-show_entries", "format=duration",
+                "-of", "csv=p=0", str(audio_path),
+            ]
+            result = subprocess.run(probe_cmd, capture_output=True, text=True, timeout=10)
+            total_duration = float(result.stdout.strip())
+        except Exception:
+            total_duration = 3600  # assume 1 hour
+
+        all_segments = []
+        full_text_parts = []
+        num_chunks = math.ceil(total_duration / chunk_duration)
+
+        for i in range(num_chunks):
+            start = i * chunk_duration
+            chunk_path = chunk_dir / f"chunk_{i:03d}.wav"
+
+            # Extract chunk with FFmpeg
+            cmd = [
+                ffmpeg, "-y",
+                "-i", str(audio_path),
+                "-ss", str(start),
+                "-t", str(chunk_duration),
+                "-acodec", "pcm_s16le",
+                "-ar", "16000",
+                "-ac", "1",
+                str(chunk_path),
+            ]
+
+            try:
+                subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=True)
+            except subprocess.CalledProcessError:
+                continue
+
+            if not chunk_path.exists():
+                continue
+
+            # Transcribe this chunk
+            client = self.groq_client
+            if client is None:
+                break
+
+            try:
+                with open(chunk_path, "rb") as f:
+                    transcription = client.audio.transcriptions.create(
+                        file=(chunk_path.name, f.read()),
+                        model="whisper-large-v3",
+                        response_format="verbose_json",
+                        language="en",
+                    )
+
+                if hasattr(transcription, "segments") and transcription.segments:
+                    for seg in transcription.segments:
+                        seg_data = seg if isinstance(seg, dict) else {
+                            "start": seg.start, "end": seg.end, "text": seg.text
+                        }
+                        # Offset timestamps by chunk start time
+                        seg_data["start"] = seg_data["start"] + start
+                        seg_data["end"] = seg_data["end"] + start
+                        all_segments.append(seg_data)
+
+                if hasattr(transcription, "text"):
+                    full_text_parts.append(transcription.text)
+
+                logger.info(f"  Chunk {i + 1}/{num_chunks} transcribed")
+
+            except Exception as e:
+                logger.warning(f"  Chunk {i + 1} transcription failed: {e}")
+
+            # Clean up chunk
+            chunk_path.unlink(missing_ok=True)
+
+        return {
+            "segments": all_segments,
+            "text": " ".join(full_text_parts),
+        }
 
     def _analyze_scene_audio(
         self,
-        audio_data: Optional[np.ndarray],
-        sr: int,
+        audio_samples: list[float],
+        sample_rate: int,
         scene: Scene,
         full_transcript: dict,
     ) -> AudioAnalysis:
         """Analyze audio for a single scene."""
         scene_id = scene.scene_id
 
-        # Extract transcript segments that overlap with this scene
+        # Extract transcript segments overlapping this scene
         scene_segments = []
         scene_transcript_parts = []
         vow_keywords = []
@@ -158,7 +320,7 @@ class AudioAnalyzer:
             seg_start = seg.get("start", 0)
             seg_end = seg.get("end", 0)
 
-            # Check overlap with scene
+            # Check overlap
             if seg_start < scene.end_time and seg_end > scene.start_time:
                 text = seg.get("text", "").strip()
                 if text:
@@ -176,34 +338,41 @@ class AudioAnalyzer:
                         duration=min(seg_end, scene.end_time) - max(seg_start, scene.start_time),
                         segment_type="speech",
                         transcript=text,
-                        confidence=seg.get("avg_logprob", 0),
-                        keywords_found=[k for k in self.settings.vow_keywords if k in text_lower],
+                        confidence=0.9,
+                        keywords_found=[
+                            k for k in self.settings.vow_keywords if k in text_lower
+                        ],
                     ))
 
         full_scene_text = " ".join(scene_transcript_parts)
 
-        # Calculate audio energy for this scene's time range
+        # Compute audio energy from raw samples (no ML needed)
         avg_energy = 0.0
         peak_energy = 0.0
         has_speech = len(scene_segments) > 0
         speech_ratio = 0.0
 
-        if audio_data is not None:
-            start_sample = int(scene.start_time * sr)
-            end_sample = int(scene.end_time * sr)
-            end_sample = min(end_sample, len(audio_data))
+        if audio_samples and sample_rate > 0:
+            start_idx = int(scene.start_time * sample_rate)
+            end_idx = int(scene.end_time * sample_rate)
+            end_idx = min(end_idx, len(audio_samples))
 
-            if start_sample < end_sample:
-                scene_audio = audio_data[start_sample:end_sample]
-                avg_energy = float(np.sqrt(np.mean(scene_audio ** 2)))
-                peak_energy = float(np.max(np.abs(scene_audio)))
+            if start_idx < end_idx:
+                scene_audio = audio_samples[start_idx:end_idx]
 
-                # Estimate speech ratio
+                # RMS energy
+                sum_sq = sum(s * s for s in scene_audio)
+                avg_energy = math.sqrt(sum_sq / len(scene_audio))
+
+                # Peak
+                peak_energy = max(abs(s) for s in scene_audio)
+
+                # Speech ratio
                 speech_duration = sum(s.duration for s in scene_segments)
-                speech_ratio = min(speech_duration / scene.duration, 1.0) if scene.duration > 0 else 0.0
-
-                # Detect if there's music (higher energy without speech)
-                has_music = avg_energy > 0.01 and speech_ratio < 0.3
+                speech_ratio = (
+                    min(speech_duration / scene.duration, 1.0)
+                    if scene.duration > 0 else 0.0
+                )
 
         return AudioAnalysis(
             scene_id=scene_id,
@@ -220,29 +389,3 @@ class AudioAnalyzer:
     def _empty_analysis(self, scene_id: str) -> AudioAnalysis:
         """Return an empty analysis when audio processing fails."""
         return AudioAnalysis(scene_id=scene_id)
-
-    def get_beat_timestamps(self, audio_path: str | Path) -> list[float]:
-        """
-        Detect musical beat timestamps for transition timing.
-
-        Returns a list of timestamps (in seconds) where beats occur.
-        Useful for aligning cuts to the music.
-        """
-        try:
-            import librosa
-
-            audio_data, sr = librosa.load(str(audio_path), sr=22050)
-            tempo, beat_frames = librosa.beat.beat_track(y=audio_data, sr=sr)
-            beat_times = librosa.frames_to_time(beat_frames, sr=sr)
-
-            logger.info(
-                f"  Detected {len(beat_times)} beats at ~{float(tempo):.0f} BPM"
-            )
-            return beat_times.tolist()
-
-        except ImportError:
-            logger.warning("librosa not installed — beat detection unavailable")
-            return []
-        except Exception as e:
-            logger.warning(f"Beat detection failed: {e}")
-            return []

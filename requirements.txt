@@ -1,6 +1,6 @@
 # ============================================
 # Narrative-Driven Auto-Editor Dependencies
-# All free / open-source — no paid APIs required
+# All FREE APIs — no local models, no paid tiers
 # ============================================
 
 # Core
@@ -14,22 +14,11 @@ opencv-python>=4.9.0
 ffmpeg-python>=0.2.0
 scenedetect[opencv]>=0.6.2
 
-# Audio Analysis (local — no API key needed)
-openai-whisper>=20231117
-librosa>=0.10.1
-soundfile>=0.12.1
+# Free APIs for AI
+google-generativeai>=0.8.0  # Gemini free tier — vision, text, audio
+groq>=0.11.0                # Groq free tier — Whisper transcription
 
-# Visual Analysis (local — no API key needed)
-mediapipe>=0.10.9
-deepface>=0.0.89
-tf-keras>=2.16.0
-
-# AI / LLM (Google Gemini — free tier)
-google-generativeai>=0.8.0
-
-# CLIP for visual classification (local — no API key)
-# Using open_clip for broader model support
-open-clip-torch>=2.24.0
+# Image handling
 Pillow>=10.2.0
 
 # Utilities
@@ -37,6 +26,7 @@ numpy>=1.26.0
 rich>=13.7.0
 tqdm>=4.66.0
 click>=8.1.7
+requests>=2.31.0
 
 # Testing
 pytest>=8.0.0
